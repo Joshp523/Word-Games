@@ -11,7 +11,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT")!, Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
-const TITLE: Record<string, string> = { ogle: "Ogle", rabble: "Rabble", categories: "Categories", codemaster: "Codemaster" };
+const TITLE: Record<string, string> = { ogle: "Ogle", rabble: "Rabble", categories: "Categories", codemaster: "Codemaster", pinto: "Pinto" };
 type Seat = { player: string; name: string; seat: number };
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
@@ -145,6 +145,10 @@ async function handle(table: string, r: any): Promise<number> {
       }
       if (ended) tell(others(by), `Everyone passed twice in a row, so the game is over. Come and see the final scores.`);
       else if (next && next !== by) tell([next], `${who} ${what}. It’s your turn.`);
+    } else if (g.kind === "pinto" && p.resign) {
+      tell(others(by), `${who} resigned. You win!`);
+    } else if (g.kind === "pinto" && p.st) {
+      tell(others(by), `${who} placed a stone. Your move.`);
     } else if (g.kind === "codemaster" && p.clue) {
       tell(others(by), `${who} gave a clue: ${p.clue} · ${p.n}. Your turn to guess.`);
     } else if (g.kind === "codemaster" && p.end) {

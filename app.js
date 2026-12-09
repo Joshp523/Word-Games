@@ -2,16 +2,21 @@
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{storageKey:'word-games-auth'}});
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const shuf=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);
-const KINDS={ogle:['Ogle','a game of hidden words'],categories:['Categories','a game of quick wit'],codemaster:['Codemaster','win together, or fall together'],rabble:['Rabble','a game of tiles and cunning']};
+// Randomness: the browser's cryptographic generator (the kind used for passwords), with an unbiased pick of 0..n-1,
+// and a Fisher-Yates shuffle, where every ordering is equally likely.
+const rnd=n=>{const lim=Math.floor(4294967296/n)*n,u=new Uint32Array(1);let x;do{crypto.getRandomValues(u);x=u[0]}while(x>=lim);return x%n};
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const KINDS={ogle:['Ogle','a game of hidden words'],categories:['Categories','a game of quick wit'],codemaster:['Codemaster','win together, or fall together'],pinto:['Pinto','five in a row, or five captures'],rabble:['Rabble','a game of tiles and cunning']};
 const DICE='AAEEGN ABBJOO ACHOPS AFFKPS AOOTTW CIMOTU DEILRX DELRVY DISTTY EEGHNW EEINSU EHRTVW EIOSST ELRTTY HIMNQU HLNNRZ'.split(' ');
 const CATS=`Boy’s name|Girl’s name|City|Country|U.S. state|Animal|Bird|Fish|Insect|Flower|Tree|Vegetable|Fruit|Something cold|Something hot|Something sweet|Something sour|Something spicy|Something crunchy|Something sticky|Something round|Something soft|Something loud|Something shiny|Something expensive|Something cheap|Something heavy|Something fragile|Something in the kitchen|Something in the bathroom|Something in the bedroom|Something in a garage|Something in a toolbox|Something in a purse|Something in a backpack|Something at the beach|Something at a zoo|Something at a circus|Something at a wedding|Something at a funeral|Something at a carnival|Something at the airport|Something in a hospital|Something in a classroom|Something in a library|Something in a museum|Something in a park|Something in the sky|Something in the ocean|Something in a forest|Something in the desert|Something you wear|Something you wear on your feet|Something you wear on your head|Something you can sit on|Something you can ride|Something you can fold|Something you can break|Something you can plug in|Something you can read|Something you eat with a spoon|Something you drink|Something you plant|Something you collect|Something you throw away|Something you lose|Something you save|Something you do on a date|Something you do at night|Something you do on vacation|Something you do to relax|Something you do at work|Something you do with your hands|Something you do in the rain|Something you do in the snow|Something with wheels|Something with wings|Something with a shell|Something with stripes|Something with spots|Something green|Something red|Something yellow|Something blue|Something white|Something black|Something orange|Something purple|Something brown|Something pink|Something gold|Something that flies|Something that swims|Something that glows|Something that melts|Something that bounces|Something that spins|Something that squeaks|Something that smells good|Something that smells bad|Something slippery|Something sharp|Something scary|Something funny|Something old|Something tiny|Something huge|Something tall|A famous book|A famous movie|A famous actor|A famous singer|A famous athlete|A famous scientist|A famous painter|A famous leader|A famous building|A famous river|A famous mountain|A famous island|A famous landmark|A cartoon character|A fairy-tale character|A superhero|A villain|A video game|A board game|A card game|A sport|An Olympic event|A kind of dance|A musical instrument|A kind of music|A song title|A TV show|A magazine|A school subject|A profession|A job with a uniform|A tool|A kitchen appliance|A piece of furniture|A piece of clothing|A kind of hat|A kind of shoe|A kind of bread|A kind of cheese|A kind of pasta|A kind of soup|A kind of candy|A kind of cookie|A kind of cake|A breakfast food|A snack food|A fast food|A dessert|An ice cream flavor|A pizza topping|A sandwich filling|A spice or herb|A drink with ice|A breed of dog|A breed of cat|A farm animal|A wild animal|A baby animal|A reptile|A sea creature|A dinosaur|A gemstone|A metal|A fabric|A shape|A unit of measure|A vehicle|A holiday|A month or season|A body part|An illness|A hobby|A toy|A street name|A type of store|A restaurant chain|A brand name|A language|A currency|A planet or star|A weather event|A natural disaster|A type of boat|A type of building|A room in a house|A thing with a handle|A thing with a button|A thing with a lid|A thing with a cord|A thing with a screen|A thing with keys|A thing with a string|A thing with pages|A thing with teeth|A thing with a tail`.split('|');
 const WORDS='Apple Arrow Baker Ball Bank Bark Bat Bear Bell Berry Bill Bird Block Board Bolt Bomb Bottle Bridge Brush Button Cake Camp Cap Card Carrot Castle Cat Chair Check Chest Church Circle Clock Cloud Club Coat Code Comb Cook Cotton Court Cow Crane Crown Cup Desk Diamond Doctor Dog Door Dragon Dress Drum Duck Eagle Engine Eye Fair Fan Farm Fence Field Fire Fish Flag Fly Foot Forest Fork Fox Frog Game Garden Gas Ghost Glass Glove Gold Grass Ham Hand Hawk Heart Hood Horn Horse Ice Iron Jack Jam Judge Key King Kite Knife Knight Lab Lamp Lead Leaf Lemon Light Line Lion Lock Mail Match Mine Mint Moon Mouse Nail Net Night Note Nut Oil Olive Opera Orange Palm Pan Paper Park Party Pass Pen Pie Pilot Pin Pipe Pitch Plane Plate Pool Post Press Queen Rabbit Ring River Robin Rock Rose Row Ruler Saw Scale School Screen Seal Ship Shoe Shop Sink Slip Snow Soldier Spider Spring Star Stick Stock Storm Table Tag Tail Temple Tick Tie Tower Track Train Trip Tube Wall Watch Wave Web Whale Wind Wing Wolf Yard'.split(' ');
 const SEED={
- ogle:()=>({board:shuf(DICE).map(d=>{const c=d[Math.floor(Math.random()*6)];return c=='Q'?'Qu':c})}),
+ ogle:()=>({board:shuf(DICE).map(d=>{const c=d[rnd(6)];return c=='Q'?'Qu':c})}),
  categories:(prev=[])=>{const A=[...'ABCDEFGHIJKLMNOPRSTW'],ul=prev.map(p=>p.letter),uc=prev.flatMap(p=>p.cats||[]);const L=A.filter(l=>!ul.includes(l));let P=CATS.filter(c=>!uc.includes(c));if(P.length<10)P=CATS;return{letter:shuf(L.length?L:A)[0],cats:shuf(P).slice(0,10)}},
  codemaster:()=>({words:shuf(WORDS).slice(0,25).map(w=>w.toUpperCase())}),
+ pinto:()=>({first:rnd(2)}),
  rabble:()=>({bag:shuf('A9B2C2D4E12F2G3H2I9J1K1L4M2N6O8P2Q1R6S4T6U4V2W2X1Y2Z1?2'.match(/[A-Z?]\d+/g).flatMap(x=>Array(+x.slice(1)).fill(x[0])))})};
+const TWO=['codemaster','pinto'];
 const CAT_SECS=60,OGLE_SECS=180,LIM=5,saved=()=>localStorage.getItem('rr_name')||'';
 let me=null,G=null,PL=[],moves=[],disp=[],reveals=[],names={},key=null,timer=null,lastSig='',CUR=1,started=false;
 const svg=(k,h,c='o')=>{const o=ORN[k];return `<svg class="${c}" viewBox="0 0 ${o.w} ${o.h}" height="${h}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${o.d}"/></svg>`};
@@ -79,6 +84,7 @@ function turnOf(g,mv,pl){
  if(g.status=='finished')return'finished';
  if(g.status=='waiting')return`waiting for players (${pl.length}/${g.max_players})`;
  if(g.kind=='rabble'){const r=mv.filter(m=>m.payload.play||m.payload.pass||m.payload.exch).at(-1),i=r?pl.findIndex(x=>x.player==r.player):-1;return pl[(i+1)%pl.length].player==me?'your turn':"opponent's turn"}
+ if(g.kind=='pinto'){const P=pstate(g,mv,pl);return P.over?'finished':P.turn==me?'your turn':"opponent's turn"}
  if(g.kind=='codemaster'){const lm=mv.at(-1),open=lm&&lm.payload.clue;return(open?g.p2==me:g.p1==me)?'your turn':"opponent's turn"}
  const c=rnds(g,mv,pl),n=c.cur.n,did=p=>sub(n,p,mv);
  if(!did(me))return'your turn';if(!pl.every(x=>did(x.player)))return'waiting on others';
@@ -114,7 +120,7 @@ function challengeHTML(){const J=isJosh(),L=PLAYERS.filter(x=>x.id!==me);const n
  return `<div class="pn ch"><h2>Challenge</h2><div class="plist">
   <label class="pchip mine" title="Change your picture">${face(me,52)}<span>You</span><input type="file" accept="image/*" id="avf" hidden></label>
   ${L.map(x=>`<button class="pchip${SELP.has(x.id)?' sel':''}" data-a="pick" data-v="${x.id}" aria-pressed="${SELP.has(x.id)}">${face(x.id,52)}<span>${esc(x.name)}</span></button>`).join('')||'<p class="ex"><em>Nobody to challenge yet. Players appear here after their first game.</em></p>'}</div>
-  <div class="chgo">${['rabble','ogle','categories','codemaster'].map(k=>`<button class="btn${n?'':' ghost'}" data-a="challenge" data-v="${k}"${!n||(k=='codemaster'&&n!==1)?' disabled':''}>${KINDS[k][0]}</button>`).join('')}</div>${J?`<div class="chjo"${n===1?'':' hidden'}><button class="btn ghost" data-a="hidep">Delete Player</button><label class="btn ghost">${joPhoto()}<input type="file" accept="image/*" id="avo" hidden></label></div>`:''}</div>`}
+  <div class="chgo">${['rabble','ogle','categories','codemaster','pinto'].map(k=>`<button class="btn${n?'':' ghost'}" data-a="challenge" data-v="${k}"${!n||(TWO.includes(k)&&n!==1)?' disabled':''}>${KINDS[k][0]}</button>`).join('')}</div>${J?`<div class="chjo"${n===1?'':' hidden'}><button class="btn ghost" data-a="hidep">Delete Player</button><label class="btn ghost">${joPhoto()}<input type="file" accept="image/*" id="avo" hidden></label></div>`:''}</div>`}
 const one=()=>SELP.size===1?[...SELP][0]:null;
 const joPhoto=()=>{const p=AV[one()]||{};return p.avatar?'Change Photo':'Add Photo'};
 function joSync(){const b=document.querySelector('.chjo');if(!b)return;b.hidden=!one();const l=b.querySelector('label');if(l&&l.firstChild)l.firstChild.textContent=joPhoto()}
@@ -149,7 +155,7 @@ ${challengeHTML()}
  <div class="pn"><h2>Hall of Winners</h2>${hall(w.data||[])}</div>
 </div><div class="lg low">
  <div class="pn"><h2>Join with a Code</h2><label for="jc">4-character code</label><input id="jc" class="cin" maxlength="4" autocapitalize="characters"><button class="btn" data-a="join">Enter the Game</button></div>
- <div class="pn"><h2>Start with an Invite Code</h2><label for="np">Players (Ogle, Rabble, Categories)</label><select id="np"><option value="1">1 · solo practice (Ogle, Categories)</option><option selected>2</option><option>3</option><option>4</option></select>${['ogle','rabble','categories','codemaster'].map(k=>`<button class="btn" data-a="new" data-v="${k}">${KINDS[k][0]}</button>`).join('')}</div>
+ <div class="pn"><h2>Start with an Invite Code</h2><label for="np">Players (Ogle, Rabble, Categories)</label><select id="np"><option value="1">1 · solo practice (Ogle, Categories)</option><option selected>2</option><option>3</option><option>4</option></select>${['ogle','rabble','categories','codemaster','pinto'].map(k=>`<button class="btn" data-a="new" data-v="${k}">${KINDS[k][0]}</button>`).join('')}</div>
 </div>${styleToggle()}${on?'<p class="tst"><button class="lnk" data-a="testalert">Send Me a Test Alert</button></p>':''}`);
  if(quiet&&fresh.length){fresh.forEach(c=>{const a=document.querySelector(`a[href="#${c}"]`),r=a&&(a.closest('.gm')||a);if(r)r.classList.add('fresh')});try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}}
  if(!quiet){clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)lobby(true)},8000);setTimeout(()=>nudge(on),900)}
@@ -296,19 +302,51 @@ VIEW.codemaster=()=>{
 const TV={A:1,B:3,C:3,D:2,E:1,F:4,G:2,H:4,I:1,J:8,K:5,L:1,M:3,N:1,O:1,P:3,Q:10,R:1,S:1,T:1,U:1,V:4,W:4,X:8,Y:4,Z:10,'?':0};
 const PREM=(()=>{const m={};[0,7,14,105,119,210,217,224].forEach(i=>m[i]='tw');for(let i=1;i<5;i++)[16*i,14*i+14,210-14*i,224-16*i].forEach(j=>m[j]='dw');m[112]='dw';[20,24,76,80,84,88,136,140,144,148,200,204].forEach(i=>m[i]='tl');[3,11,36,38,45,52,59,92,96,98,102,108,116,122,126,128,132,165,172,179,186,188,213,221].forEach(i=>m[i]='dl');return m})();
 const RB={pend:new Map(),sel:null,ex:null,sig:-1};
+/* Rabble replay. Every phone rebuilds the game from the list of moves, so the rules here decide the truth:
+   - a move only counts if it's that player's turn (a double-tapped Play or a stale second phone can't sneak in a second move);
+   - tiles are only placed on empty squares, and a rack can never hold more than 7 tiles;
+   - every score is worked out again here from the board, not taken on trust from the phone that played it;
+   - a play ruled "not a word" goes back to the player's rack and they lose the turn (the ruling always comes before
+     the next move, so nobody else's draws shift). */
 function rstate(){
- const ids=PL.map(x=>x.player),n=ids.length,bag=G.seed.bag,racks={},board=Array(225).fill(null),sc={};
+ const ids=PL.map(x=>x.player),n=ids.length,bag=G.seed.bag,racks={},board=Array(225).fill(null),sc={},hist=[];
  ids.forEach((id,i)=>{racks[id]=bag.slice(i*7,i*7+7);sc[id]=0});
- const q=bag.slice(n*7);let passes=0,last=null,raw=null;
- for(const m of moves){const p=m.payload;if(!(p.play||p.pass||p.exch))continue;raw=m;const r=racks[m.player];if(!r)continue;
-  if(p.pass){passes++;continue}
-  if(p.exch){for(const l of p.exch){const i=r.indexOf(l);if(i>=0)r.splice(i,1)}r.push(...q.splice(0,p.exch.length));q.push(...p.exch);passes=0;continue}
-  if(p.words&&p.words.some(fk))continue;
-  passes=0;for(const t of p.play){board[t.r*15+t.c]={l:t.l,b:t.b};const i=r.indexOf(t.b?'?':t.l);if(i>=0)r.splice(i,1)}
-  r.push(...q.splice(0,p.play.length));sc[m.player]+=p.score;last=m}
+ const q=bag.slice(n*7);let passes=0,last=null,raw=null,turn=ids[0];
+ const draw=(r,k)=>{r.push(...q.splice(0,k));while(r.length>7)q.push(r.pop())};
+ for(const m of moves){const p=m.payload;if(!(p.play||p.pass||p.exch))continue;const r=racks[m.player];if(!r)continue;
+  if(m.player!=turn){ // ignored. Older versions still drew tiles for it, so cycle the same number through the bag to keep everyone else's draws where they were
+   const k=(p.play||p.exch||[]).length;q.push(...q.splice(0,k));if(p.play||p.exch)hist.push({player:m.player,kind:'ignored'});continue}
+  raw=m;turn=ids[(ids.indexOf(m.player)+1)%n];
+  if(p.pass){passes++;hist.push({player:m.player,kind:'pass'});continue}
+  if(p.exch){const got=[];for(const l of p.exch){const i=r.indexOf(l);if(i>=0)got.push(...r.splice(i,1))}draw(r,got.length);q.push(...got);passes=0;hist.push({player:m.player,kind:'exch',n:got.length});continue}
+  if(p.words&&p.words.some(fk)){hist.push({player:m.player,kind:'fake',words:p.words});continue} // tiles stay on the rack, turn is lost
+  const pend=new Map();
+  for(const t of p.play){const k=t.r*15+t.c;if(board[k]||pend.has(k))continue;const i=r.indexOf(t.b?'?':t.l);if(i>=0)r.splice(i,1);pend.set(k,{l:t.l,b:t.b})}
+  const c=rcalc(board,pend);pend.forEach((t,k)=>board[k]=t);draw(r,p.play.length);
+  passes=0;sc[m.player]+=c.score;last=m;hist.push({player:m.player,kind:'play',...c,saved:p.score,id:m.id})}
  const sum=r=>r.reduce((s,l)=>s+TV[l],0),out=q.length==0&&ids.find(id=>!racks[id].length),over=passes>=2*n||!!out,tot={...sc};
- if(over){ids.forEach(id=>tot[id]-=sum(racks[id]));if(out)tot[out]+=ids.reduce((s,id)=>s+(id==out?0:sum(racks[id])),0)}
- return{board,racks,tot,left:q.length,over,passes,byPass:over&&!out,last,lastRaw:raw,turn:raw?ids[(ids.indexOf(raw.player)+1)%n]:ids[0]}
+ if(over){ids.forEach(id=>{const v=sum(racks[id]);tot[id]-=v;if(v)hist.push({player:id,kind:'left',v:-v,tiles:racks[id].join('')})});
+  if(out){const v=ids.reduce((s,id)=>s+(id==out?0:sum(racks[id])),0);tot[out]+=v;if(v)hist.push({player:out,kind:'bonus',v})}}
+ return{board,racks,tot,left:q.length,over,passes,byPass:over&&!out,last,lastRaw:raw,turn,hist}
+}
+// Words made by tiles just placed, and what each is worth, with the working shown. No dictionary or placement checks.
+const RUN=(at,i,d)=>{let s=i;while(d==1?s%15>0&&at(s-1):s>=15&&at(s-15))s-=d;const o=[];for(let k=s;k<225&&at(k);k+=d){o.push(k);if(d==1&&k%15==14)break}return o};
+// Send a Rabble move once: ignore a second tap while the first is on its way, and re-check the turn against the
+// latest moves first, so a phone that was looking at an old board can't move out of turn.
+async function rsend(payload){if(RB.busy)return false;RB.busy=true;
+ try{const {data}=await sb.from('wg_moves').select('*').eq('game_id',G.id).order('id');if(data)moves=data;
+  if(rstate().turn!=me){alert('The board changed while you were looking. Here’s the latest.');refresh();return false}
+  const {error}=await sb.from('wg_moves').insert({game_id:G.id,player:me,payload});if(error){alert('Couldn’t send that. '+error.message);return false}return true}
+ finally{RB.busy=false}}
+function rcalc(board,pend){
+ const at=i=>pend.get(i)||board[i],idx=[...pend.keys()];if(!idx.length)return{score:0,words:[],bingo:0};
+ const rs=idx.map(i=>i/15|0),d=idx.length>1?(rs.every(r=>r==rs[0])?1:15):0;
+ let W=d?[RUN(at,idx[0],d),...idx.map(i=>RUN(at,i,d==1?15:1))]:[RUN(at,idx[0],1),RUN(at,idx[0],15)];
+ W=W.filter(w=>w.length>1);
+ const words=W.map(w=>{let s=0,m=1;const parts=w.map(k=>{const t=at(k),base=t.b?0:TV[t.l],p=pend.has(k)?PREM[k]:null;let v=base;if(p=='tl')v*=3;if(p=='dl')v*=2;if(p=='dw')m*=2;if(p=='tw')m*=3;s+=v;return{l:t.l,b:!!t.b,base,x:p=='tl'?3:p=='dl'?2:1}});
+  return{word:parts.map(x=>x.l).join(''),parts,sum:s,wm:m,sub:s*m}});
+ const bingo=idx.length==7?50:0;
+ return{score:words.reduce((a,w)=>a+w.sub,0)+bingo,words,bingo}
 }
 function rscore(board,pend){
  const at=i=>pend.get(i)||board[i],idx=[...pend.keys()];if(!idx.length)return{err:'Place some tiles first.'};
@@ -321,8 +359,7 @@ function rscore(board,pend){
  if(!W.length||!W[0].length)return{err:'Make a word of two or more letters.'};
  if(board.every(x=>!x)){if(!pend.has(112)||idx.length<2)return{err:'The first word must cover the centre star.'}}
  else if(!W.some(w=>w.some(k=>!pend.has(k))))return{err:'Your word must connect to tiles already on the board.'};
- let total=idx.length==7?50:0;
- for(const w of W){let s=0,m=1;for(const k of w){const t=at(k);let v=t.b?0:TV[t.l];if(pend.has(k)){const p=PREM[k];if(p=='tl')v*=3;if(p=='dl')v*=2;if(p=='dw')m*=2;if(p=='tw')m*=3}s+=v}total+=s*m}
+ const total=rcalc(board,pend).score;
  const words=W.map(w=>w.map(k=>at(k).l).join(''));if(!DICT)return{err:WAIT};
  const bad=words.filter(w=>!okW(w));
  if(bad.length)return{err:`${bad.join(', ')} ${bad.length>1?'aren’t':'isn’t'} in the word list.`,bad};
@@ -344,25 +381,112 @@ VIEW.rabble=()=>{
  else ctl=`<button class="btn" data-a="rplay">${pv&&!pv.err?`Play for ${pv.score}`:'Play Word'}</button><button class="btn ghost" data-a="rrecall">Recall Tiles</button>${S.left>=7?'<button class="btn ghost" data-a="rexmode">Exchange Tiles</button>':'<p><em>Exchanging needs 7 or more tiles in the bag.</em></p>'}<button class="btn ghost" data-a="rpass">Pass Turn</button>`;
  const lp=S.lastRaw&&S.lastRaw.payload,lb=S.lastRaw&&S.lastRaw.player,lwho=lb==me?'You':nm(lb);
  let dl='';
- if(lp&&lp.play&&lp.words){const bad=lp.words.some(fk),sc=bad?0:lp.score;
+ if(lp&&lp.play&&lp.words){const bad=lp.words.some(fk),hp=S.hist.find(h=>h.id==S.lastRaw.id),sc=bad?0:hp?hp.score:lp.score;
   dl=`<h2 style="margin-top:18px">Last Play</h2><p>${lwho} played <strong>${esc(lp.words[0])}</strong> for <span class="big lpn">${sc}</span> point${sc==1?'':'s'}${lp.play.length==7?' (all seven tiles, +50)':''}.</p>${bad?'<p><em>Ruled not a word, so no points.</em></p>':''}`
    +(mine&&!open&&lw?lp.words.map(w=>`<div class="gm"><span>${esc(w)}</span>${dbtn(w)}</div>`).join(''):lp.words.length>1?`<p><em>Also made ${lp.words.slice(1).map(esc).join(', ')}.</em></p>`:'')}
  else if(lp&&lp.exch)dl=`<p><em>${lwho} exchanged tiles.</em></p>`;
  else if(lp&&lp.pass)dl=`<p><em>${lwho} passed.</em></p>`;
  if(S.byPass)dl+=`<p><strong>Everyone passed twice in a row, so the game is over.</strong> Tiles left on each rack are taken off that player’s score.</p>`;
  else if(S.passes&&!S.over)dl+=`<p><em>${S.passes} pass${S.passes==1?'':'es'} in a row. The game ends after ${2*PL.length}.</em></p>`;
- shell(`<div class="row"><div class="bd" style="max-width:600px"><div class="g g15">${cells}</div><div class="key"><span><i class="tw"></i>Triple Word</span><span><i class="dw"></i>Double Word</span><span><i class="tl"></i>Triple Letter</span><span><i class="dl"></i>Double Letter</span></div><div class="rack">${rack}</div>${pvl}</div><div class="pn"><h2>Scores</h2>${PL.map(x=>`<p>${x.player==me?'You':nm(x.player)} — <span class="big">${S.tot[x.player]}</span>${S.turn==x.player&&!S.over?' (to play)':''}</p>`).join('')}<p>Tiles in bag: ${S.left}</p>${dl}${ctl}${lobbyBtn}</div>${dbox()}</div>`);
+ shell(`<div class="row"><div class="bd" style="max-width:600px"><div class="g g15">${cells}</div><div class="key"><span><i class="tw"></i>Triple Word</span><span><i class="dw"></i>Double Word</span><span><i class="tl"></i>Triple Letter</span><span><i class="dl"></i>Double Letter</span></div><div class="rack">${rack}</div>${pvl}</div><div class="pn"><h2>Scores</h2>${PL.map(x=>`<p>${x.player==me?'You':nm(x.player)} — <span class="big">${S.tot[x.player]}</span>${S.turn==x.player&&!S.over?' (to play)':''}</p>`).join('')}<p>Tiles in bag: ${S.left}</p><button class="btn ghost" data-a="rbreak">Scoring Breakdown</button>${dl}${ctl}${lobbyBtn}</div>${dbox()}</div>`);
+};
+
+
+/* ---------- PINTO: Pente on a 19×19 grid. Five in a row wins, or five captures.
+   A capture: two of your opponent's stones in a line, flanked at both ends by yours, come off the board.
+   Stepping into a flanked spot yourself is safe. The first player opens on the centre point, and their
+   second stone must be at least three points from it (the tournament rule, which tames the first-move edge). ---------- */
+const PN=19,PC=9*PN+9,PD=[[0,1],[1,0],[1,1],[1,-1]];
+function pstate(g=G,mv=moves,pl=PL){
+ const ids=pl.map(x=>x.player),f=(g.seed&&g.seed.first)|0,order=ids.length>1?[ids[f%2],ids[1-f%2]]:ids,col={},caps={},board=Array(PN*PN).fill(null);
+ order.forEach((id,i)=>{col[id]=i?'r':'y';caps[id]=0});
+ let turn=order[0],n=0,over=false,winner=null,why='',line=[],last=null,gone=[];
+ const at=(r,c)=>r>=0&&c>=0&&r<PN&&c<PN?board[r*PN+c]:undefined;
+ for(const m of mv){const p=m.payload;if(over||!(p.st||p.resign))continue;
+  if(m.player!=turn||!col[m.player])continue;
+  if(p.resign){over=true;winner=order.find(x=>x!=m.player);why=`${names[m.player]||'They'} resigned`;break}
+  const {r,c}=p.st,k=r*PN+c;if(!(r>=0&&c>=0&&r<PN&&c<PN)||board[k])continue;
+  if(n==0&&k!=PC)continue;
+  if(n==2&&Math.max(Math.abs(r-9),Math.abs(c-9))<3)continue;
+  const me_=col[m.player],op=me_=='y'?'r':'y';board[k]=me_;gone=[];
+  for(const [dr,dc] of PD)for(const s of [1,-1]){const a=[r+dr*s,c+dc*s],b=[r+2*dr*s,c+2*dc*s],e=[r+3*dr*s,c+3*dc*s];
+   if(at(...a)==op&&at(...b)==op&&at(...e)==me_){board[a[0]*PN+a[1]]=null;board[b[0]*PN+b[1]]=null;gone.push(a[0]*PN+a[1],b[0]*PN+b[1]);caps[m.player]++}}
+  n++;last=k;turn=order.find(x=>x!=m.player)||turn;
+  for(const [dr,dc] of PD){const L=[k];for(const s of [1,-1]){let rr=r+dr*s,cc=c+dc*s;while(at(rr,cc)==me_){L.push(rr*PN+cc);rr+=dr*s;cc+=dc*s}}
+   if(L.length>=5){over=true;winner=m.player;why=`${L.length} in a row`;line=L;break}}
+  if(!over&&caps[m.player]>=5){over=true;winner=m.player;why='five captures'}}
+ return{board,caps,col,order,turn,n,over,winner,why,line,last,gone}
+}
+const PT={ghost:null,sig:-1};
+const stone=(x,y,R,c,extra='')=>`<g class="st ${c}" ${extra}><circle cx="${x}" cy="${y}" r="${R}" fill="url(#pg-${c})"/><circle cx="${x}" cy="${y}" r="${R}" fill="url(#pr-${c})"/><ellipse cx="${x-R*.32}" cy="${y-R*.38}" rx="${R*.42}" ry="${R*.26}" fill="url(#ps)" transform="rotate(-28 ${x-R*.32} ${y-R*.38})"/></g>`;
+const PDEFS=`<defs>${[['y','#fff6b0','#ffd21a','#c98a00','#5a3a00'],['r','#ffb0a8','#ff2d2d','#b30012','#3d0006']].map(([c,a,b,d,e])=>
+ `<radialGradient id="pg-${c}" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="${a}"/><stop offset=".35" stop-color="${b}"/><stop offset=".8" stop-color="${d}"/><stop offset="1" stop-color="${e}"/></radialGradient>
+ <radialGradient id="pr-${c}" cx="62%" cy="72%" r="55%"><stop offset="0" stop-color="${a}" stop-opacity=".55"/><stop offset=".55" stop-color="${b}" stop-opacity="0"/></radialGradient>`).join('')}
+ <radialGradient id="ps" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
+VIEW.pinto=()=>{
+ if(G.status=='waiting')return wait();
+ const P=pstate(),mine=!P.over&&P.turn==me&&G.status!='finished',C=36,M=C,W=C*(PN-1)+2*M;
+ if(PT.sig!=moves.length){PT.ghost=null;PT.sig=moves.length}
+ const xy=k=>[M+(k%PN)*C,M+(k/PN|0)*C],R=C*.46;
+ let g=`<svg class="pbd" viewBox="0 0 ${W} ${W}" data-a="pt" role="img" aria-label="Pinto board">${PDEFS}`;
+ for(let i=0;i<PN;i++)g+=`<line x1="${M}" y1="${M+i*C}" x2="${W-M}" y2="${M+i*C}"/><line x1="${M+i*C}" y1="${M}" x2="${M+i*C}" y2="${W-M}"/>`;
+ [3,9,15].forEach(r=>[3,9,15].forEach(c=>g+=`<circle class="sp" cx="${M+c*C}" cy="${M+r*C}" r="4.5"/>`));
+ if(mine&&P.n==2)g+=`<rect class="nz" x="${M+7*C-C/2}" y="${M+7*C-C/2}" width="${5*C}" height="${5*C}" rx="6"/>`;
+ P.gone.forEach(k=>{const [x,y]=xy(k);g+=`<circle class="gone" cx="${x}" cy="${y}" r="${R*.55}"/>`});
+ P.board.forEach((c,k)=>{if(!c)return;const [x,y]=xy(k);g+=stone(x,y,R,c)});
+ if(P.last!=null&&!P.over){const [x,y]=xy(P.last);g+=`<circle class="lm" cx="${x}" cy="${y}" r="${R*.28}"/>`}
+ P.line.forEach(k=>{const [x,y]=xy(k);g+=`<circle class="wl" cx="${x}" cy="${y}" r="${R+3}"/>`});
+ if(PT.ghost!=null){const [x,y]=xy(PT.ghost);g+=`<g opacity=".55">${stone(x,y,R,P.col[me])}</g>`}
+ g+='</svg>';
+ const chip=(id)=>`<div class="pp${P.turn==id&&!P.over?' on':''}"><svg viewBox="0 0 40 40" width="30" height="30">${PDEFS}${stone(20,20,17,P.col[id])}</svg><span>${id==me?'You':nm(id)}</span><span class="pc" aria-label="${P.caps[id]} of 5 captures">${[...Array(5)].map((_,i)=>`<i class="${i<P.caps[id]?'f':''}"></i>`).join('')}</span></div>`;
+ let ctl;
+ if(P.over){const w=P.winner;ctl=`<p class="pw">${w==me?'You win':nm(w)+' wins'}, ${esc(P.why)}.</p>${G.status=='finished'?'':finBtn({w:names[w]||'',s:P.why})}<button class="btn ghost" data-a="prem">Play Again</button>`}
+ else if(!mine)ctl=`<p><em>Waiting on ${nm(P.turn)}…</em></p>`;
+ else ctl=`<p>${P.n==0?'You open: your first stone goes on the centre point.':P.n==2?'Your second stone must land outside the marked square.':PT.ghost!=null?'Tap Place Stone, or tap another point.':'Tap a point to place your stone.'}</p><button class="btn" data-a="pplace"${PT.ghost==null?' disabled':''}>Place Stone</button>`;
+ shell(`<div class="row"><div class="bd pbw">${g}</div><div class="pn">${P.order.map(chip).join('')}${ctl}${!P.over&&G.status!='finished'?'<button class="lnk" data-a="presign">Resign</button>':''}${lobbyBtn}</div></div>`);
 };
 
 /* ---------- actions ---------- */
 const trace=(w,b)=>{const u=[],f=(k,l)=>{if(k==w.length)return true;for(let i=0;i<16;i++){if(u.includes(i)||(l>=0&&!adj(l,i)))continue;const t=b[i].toUpperCase();if(w.startsWith(t,k)){u.push(i);if(f(k+t.length,i))return true;u.pop()}}return false};return f(0,-1)?u:null};
+// The working behind every score: each player's words, letter by letter, with running totals.
+function breakdown(){const S=rstate(),X={dl:'double letter',tl:'triple letter'};
+ const wordLine=w=>{const ps=w.parts.map(p=>`${p.b?`<span title="blank">${p.l.toLowerCase()}</span>`:p.l}&thinsp;${p.base}${p.x>1?`×${p.x}`:''}`).join(' + ');
+  return `<div class="bk-w"><b>${esc(w.word)}</b><span>${ps}${w.parts.length>1?` = ${w.sum}`:''}${w.wm>1?` <em>× ${w.wm} (${w.wm==2?'double':w.wm==3?'triple':w.wm+'×'} word)</em>`:''}</span><span class="bk-n">${w.sub}</span></div>`};
+ const sec=PL.map(x=>{let run=0;const H=S.hist.filter(h=>h.player==x.player);
+  const rows=H.map((h,i)=>{let body='',v=0;
+   if(h.kind=='play'){v=h.score;body=h.words.map(wordLine).join('')+(h.bingo?`<div class="bk-w"><b>Bingo</b><span>all seven tiles</span><span class="bk-n">50</span></div>`:'')}
+   else if(h.kind=='pass')body='<div class="bk-x">Passed</div>';
+   else if(h.kind=='exch')body=`<div class="bk-x">Swapped ${h.n} tile${h.n==1?'':'s'}</div>`;
+   else if(h.kind=='fake')body=`<div class="bk-x">${h.words.map(esc).join(', ')}: ruled not a word, no points</div>`;
+   else if(h.kind=='ignored')body='<div class="bk-x">A second, out-of-turn move (a double tap) was ignored</div>';
+   else if(h.kind=='left'){v=h.v;body=`<div class="bk-w"><b>Tiles left</b><span>${h.tiles.replace(/\?/g,'_')} on the rack at the end</span><span class="bk-n">${v}</span></div>`}
+   else if(h.kind=='bonus'){v=h.v;body=`<div class="bk-w"><b>Went out</b><span>everyone else’s leftover tiles</span><span class="bk-n">+${v}</span></div>`}
+   run+=v;return `<div class="bk-t">${body}${h.kind=='play'&&h.words.length>1||h.bingo?`<div class="bk-s">Turn total <span class="bk-n">${v}</span></div>`:''}<div class="bk-r">Running total <span>${run}</span></div></div>`}).join('');
+  return `<h3>${x.player==me?'You':esc(nm(x.player))} <span class="bk-n">${S.tot[x.player]}</span></h3>${rows||'<p><em>No turns yet.</em></p>'}`}).join('');
+ sheet(`<h2>Scoring Breakdown</h2><p class="ex">Every score is worked out again from the board, on every phone. Letters show their points; ×2 and ×3 are double and triple letter squares. A lowercase letter is a blank, worth 0.</p><div class="bk">${sec}</div><button class="btn" data-a="sheetx">Close</button>`)}
+async function psend(payload){if(PT.busy)return;PT.busy=true;
+ try{const {data}=await sb.from('wg_moves').select('*').eq('game_id',G.id).order('id');if(data)moves=data;const P=pstate();
+  if(P.over||P.turn!=me){alert('The board changed. Here’s the latest.');lastSig='';return refresh()}
+  const {error}=await sb.from('wg_moves').insert({game_id:G.id,player:me,payload});if(error)return alert('Couldn’t send that. '+error.message);
+  try{sb.functions.invoke('wg-notify',{body:{ping:G.id}}).catch(()=>{})}catch(e){}PT.ghost=null;refresh()}finally{PT.busy=false}}
 const ACT={
+ pt(v,t,e){const P=pstate();if(P.over||P.turn!=me||G.status=='finished')return;const sv=document.querySelector('.pbd'),b=sv.getBoundingClientRect(),C=36,W=C*(PN-1)+2*C,sc=W/b.width;
+  const c=Math.round(((e.clientX-b.left)*sc-C)/C),r=Math.round(((e.clientY-b.top)*sc-C)/C);if(r<0||c<0||r>=PN||c>=PN)return;const k=r*PN+c;
+  if(P.board[k])return;if(P.n==0&&k!=PC)return void alert('The first stone goes on the centre point.');if(P.n==2&&Math.max(Math.abs(r-9),Math.abs(c-9))<3)return void alert('Your second stone must be at least three points from the centre, outside the marked square.');
+  if(PT.ghost===k)return ACT.pplace();PT.ghost=k;VIEW.pinto()},
+ async pplace(){if(PT.ghost==null)return;await psend({st:{r:PT.ghost/PN|0,c:PT.ghost%PN}})},
+ async presign(){if(confirm('Resign this game?'))await psend({resign:true})},
+ async prem(){const o=opp();if(!o)return;const {data,error}=await sb.rpc('wg_create_game',{p_kind:'pinto',p_seed:SEED.pinto(),p_name:saved(),p_max:2});if(error)return alert(error.message);
+  let gid=data&&data.id;if(!gid){const r=await sb.from('wg_games').select('id').eq('code',data.code).single();gid=r.data&&r.data.id}
+  const c=await sb.rpc('wg_challenge',{p_game:gid,p_me:me,p_players:[o]});if(!c.error)try{sb.functions.invoke('wg-notify',{body:{ping:gid}}).catch(()=>{})}catch(e){}
+  location.hash=data.code},
+ rbreak(){breakdown()},
  async login(){const n=$('#nm').value.trim();if(!n)return alert('Please enter your name.');if(await login(n))start()},
  logout(){localStorage.removeItem('rr_name');showLogin()},
- async new(k,t){const np=k=='codemaster'?2:t&&t.dataset.solo?1:+$('#np').value;
+ async new(k,t){const np=TWO.includes(k)?2:t&&t.dataset.solo?1:+$('#np').value;
   if(np==1){if(!['ogle','categories'].includes(k))return alert(KINDS[k][0]+' needs at least 2 players. Solo practice is for Ogle and Categories.');const g=newSolo(k);if(location.hash=='#'+g.code)return route();location.hash=g.code;return}const {data,error}=await sb.rpc('wg_create_game',{p_kind:k,p_seed:SEED[k](),p_name:saved(),p_max:np});if(error)return alert(error.message);location.hash=data.code},
  pick(v,t){if(SELP.has(v))SELP.delete(v);else if(SELP.size<3)SELP.add(v);else return alert('Up to three players at a time.');t.classList.toggle('sel',SELP.has(v));t.setAttribute('aria-pressed',SELP.has(v));
-  const n=SELP.size;document.querySelectorAll('.chgo .btn').forEach(b=>{b.disabled=!n||(b.dataset.v=='codemaster'&&n!==1);b.classList.toggle('ghost',!n)});joSync()},
+  const n=SELP.size;document.querySelectorAll('.chgo .btn').forEach(b=>{b.disabled=!n||(TWO.includes(b.dataset.v)&&n!==1);b.classList.toggle('ghost',!n)});joSync()},
  async hidep(){const v=one();if(!v)return;const p=AV[v]||{};if(!confirm(`Remove ${p.name} for good? Their account and every game they’re in will be deleted. This can’t be undone.`))return;const {error}=await sb.rpc('wg_delete_player',{p_me:me,p_id:v});if(error)return alert(error.message);SELP.delete(v);LOBSIG='';lobby()},
  async challenge(k){const ids=[...SELP];if(!ids.length)return;const {data,error}=await sb.rpc('wg_create_game',{p_kind:k,p_seed:SEED[k](),p_name:saved(),p_max:ids.length+1});if(error)return alert(error.message);
   let gid=data&&data.id;if(!gid){const r=await sb.from('wg_games').select('id').eq('code',data.code).single();gid=r.data&&r.data.id}
@@ -437,12 +561,12 @@ const ACT={
  rexmode(){RB.ex=new Set();RB.pend.clear();RB.sel=null;VIEW.rabble()},
  rexc(){RB.ex=null;VIEW.rabble()},
  async rexch(){const S=rstate();if(!RB.ex||!RB.ex.size)return alert('Tap the tiles you want to swap first.');if(S.left<7)return alert('Exchanging needs 7 or more tiles in the bag.');
-  const L=[...RB.ex].map(i=>S.racks[me][i]);await sb.from('wg_moves').insert({game_id:G.id,player:me,payload:{exch:L}});RB.ex=null;refresh()},
- async rplay(){const S=rstate(),r=rscore(S.board,RB.pend);if(r.err)return alert(r.err);await sb.from('wg_moves').insert({game_id:G.id,player:me,payload:{play:[...RB.pend].map(([i,t])=>({r:i/15|0,c:i%15,l:t.l,b:t.b})),words:r.words,score:r.score}});refresh()},
- async rpass(){const S=rstate(),last=S.passes+1>=2*PL.length;if(!confirm(last?'Everyone else has passed twice. If you pass too, the game ends now. Pass?':'Pass your turn?'))return;await sb.from('wg_moves').insert({game_id:G.id,player:me,payload:{pass:true}});await refresh();
+  const L=[...RB.ex].map(i=>S.racks[me][i]);if(!await rsend({exch:L}))return;RB.ex=null;refresh()},
+ async rplay(){const S=rstate(),r=rscore(S.board,RB.pend);if(r.err)return alert(r.err);if(!await rsend({play:[...RB.pend].map(([i,t])=>({r:i/15|0,c:i%15,l:t.l,b:t.b})),words:r.words,score:r.score}))return;refresh()},
+ async rpass(){const S=rstate(),last=S.passes+1>=2*PL.length;if(!confirm(last?'Everyone else has passed twice. If you pass too, the game ends now. Pass?':'Pass your turn?'))return;if(!await rsend({pass:true}))return;await refresh();
   if(last){const T=rstate();if(T.over&&G.status!='finished')await ACT.finish(JSON.stringify(finData(T.tot)))}}
 };
-document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&!t.disabled)ACT[t.dataset.a](t.dataset.v,t)});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&!t.disabled)ACT[t.dataset.a](t.dataset.v,t,e)});
 document.addEventListener('input',e=>{
  if(G&&e.target.classList&&e.target.classList.contains('ans'))localStorage.setItem(K('rr_d_'),JSON.stringify([...document.querySelectorAll('.ans')].map(i=>i.value)));
  if(e.target.id!='ot')return;const w=e.target.value.toUpperCase().replace(/[^A-Z]/g,''),p=w?trace(w,rnds().cur.seed.board):[],c=$('.curw');$('#oerr').textContent='';

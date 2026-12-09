@@ -1,7 +1,7 @@
 <p align="center"><img src="icon-192.png" width="110" alt=""></p>
 
 <h1 align="center">Word Games</h1>
-<h3 align="center">Four games. Every time zone. One turn at a time.</h3>
+<h3 align="center">Five games. Every time zone. One turn at a time.</h3>
 <p align="center"><a href="https://joshp523.github.io/Word-Games/"><b>▶ Open the app</b></a></p>
 
 <table><tr>
@@ -10,6 +10,30 @@
 <td align="center"><img src="readme-ogle.jpg" width="200"><br><sub><b>Ogle</b></sub></td>
 <td align="center"><img src="readme-categories.jpg" width="200"><br><sub><b>Categories</b></sub></td>
 </tr></table>
+
+## ✦ New: Pinto
+<p align="center"><img src="readme-pinto.jpg" width="640" alt="A Pinto board: black, with glass stones in yellow and red"></p>
+
+**Five in a row. Or five captures.** Two players, a 19×19 grid, and stones like polished glass, yellow against red, on pure black.
+
+**Capture to survive.** Flank two of your opponent's stones and they're gone. Take five pairs and you win, line or no line.
+
+**A fair start.** The first stone opens on the centre point. The second must land three points away.
+
+**No slips.** Tap a point to see your stone, then place it. Nothing lands by accident.
+
+<p align="center"><img src="readme-pinto-phone.jpg" width="300" alt="Pinto on a phone"></p>
+
+## ✦ New: every point, shown
+<p align="center"><img src="readme-breakdown.jpg" width="300" alt="Rabble scoring breakdown"></p>
+
+**Scoring Breakdown.** One tap in any Rabble game shows every word each player has made, letter by letter, with the squares, the multipliers and a running total.
+
+**Checked on every phone.** Scores are worked out fresh from the board, every time, by every player's phone. Nothing is taken on trust.
+
+**One move per turn.** A double tap or a second phone can no longer play twice, and a rack never holds more than seven tiles.
+
+**Fair shuffles.** Rabble's bag and Ogle's dice use your phone's cryptographic random generator, the kind used to make passwords.
 
 ## ✦ New: challenge anyone
 <table><tr><td align="center"><img src="readme-challenge.jpg" width="220"><br><sub><b>Challenge</b></sub></td><td align="center"><img src="readme-understated.jpg" width="220"><br><sub><b>Understated</b></sub></td></tr></table>
@@ -31,11 +55,12 @@ Invite codes still work too, right at the bottom.
 
 **Test it yourself.** One tap sends a test alert to your phone, and tells you in plain words if something's off.
 
-## ✦ Four games, one leather-bound parlor
+## ✦ Five games, one parlor
 - **Rabble.** Tiles and cunning, on a full 15×15 board.
 - **Ogle.** Three minutes, sixteen letters, as many words as you can trace.
 - **Categories.** One letter, twelve categories, sixty seconds.
 - **Codemaster.** Win together, or fall together.
+- **Pinto.** Five in a row, or five captures. Glass stones on black.
 
 ## ✦ Made for every eye
 **Hyperlegible tiles.** Rabble and Ogle tiles use Atkinson Hyperlegible, the typeface designed by the Braille Institute. Clear on the smallest phone.
