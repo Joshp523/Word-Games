@@ -19,6 +19,12 @@ const SEED={
 const TWO=['codemaster','pinto'];
 const CAT_SECS=60,OGLE_SECS=180,LIM=5,saved=()=>localStorage.getItem('rr_name')||'';
 let me=null,G=null,PL=[],moves=[],disp=[],reveals=[],names={},key=null,timer=null,lastSig='',CUR=1,started=false;
+// Live updates: while a shared game is open, Supabase tells us the instant the other player moves,
+// so back-and-forth play feels immediate. Polling stays on as a safety net.
+let RT=null,rtT=0;
+const unlive=()=>{clearTimeout(rtT);try{if(RT)sb.removeChannel(RT)}catch(e){}RT=null};
+const soon=()=>{clearTimeout(rtT);rtT=setTimeout(()=>{if(G&&!G.solo&&!document.hidden)draw()},40)};
+const goLive=id=>{unlive();try{RT=sb.channel('wg-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'wg_moves',filter:'game_id=eq.'+id},soon).on('postgres_changes',{event:'UPDATE',schema:'public',table:'wg_games',filter:'id=eq.'+id},soon).subscribe()}catch(e){RT=null}};
 const svg=(k,h,c='o')=>{const o=ORN[k];return `<svg class="${c}" viewBox="0 0 ${o.w} ${o.h}" height="${h}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${o.d}"/></svg>`};
 const frame=(t,s,b)=>`<div class="pg"><div class="fr">${['tl','tr','bl','br'].map(c=>svg('cn',120,'cn k-'+c)).join('')}${svg('fl',60)}<h1${Object.values(KINDS).some(k=>k[0]==t)?' class="gname"':''}>${t}</h1><p class="sub">${s}</p>${svg('dv',44)}${b}${svg('dv',56)}</div></div>`;
 const shell=b=>{const y=scrollY;document.documentElement.dataset.t=document.body.dataset.t=G.kind;app.innerHTML=frame(KINDS[G.kind][0],KINDS[G.kind][1],wbox()+b);scrollTo(0,y);tick()};
@@ -61,7 +67,7 @@ let joinedNow=false;
 async function put(payload){if(G.solo){const g=getSolo(G.kind);if(!g||g.id!=G.id)return;g.moves.push({id:g.moves.length+1,game_id:g.id,player:me,payload});putSolo(g);G=g;return{}}return sb.from('wg_moves').insert({game_id:G.id,player:me,payload})}
 
 /* ---------- login ---------- */
-function showLogin(){clearInterval(timer);G=null;me=null;document.documentElement.dataset.t=document.body.dataset.t='lobby';
+function showLogin(){clearInterval(timer);unlive();G=null;me=null;document.documentElement.dataset.t=document.body.dataset.t='lobby';
  app.innerHTML=frame('Welcome','who is playing?',`<div class="row"><div class="pn"><h2>Your Name</h2><p>Type your name to see all your games, on any device. There is no password, so use the same spelling every time.</p><label for="nm">Name</label><input id="nm" maxlength="20" value="${esc(saved())}" autocomplete="name" autocapitalize="words"><button class="btn" data-a="login">Enter</button></div></div>`)}
 async function login(n){const {data,error}=await sb.rpc('wg_login',{p_name:n});if(error){alert(error.message);return false}me=data;localStorage.setItem('rr_name',n.trim());return true}
 async function init(){
@@ -69,13 +75,13 @@ async function init(){
   if(saved()&&await login(saved()))return start();showLogin()}catch(e){fatal(e.message||e)}}
 const start=()=>{if(!started){started=true;addEventListener('hashchange',route)}route()};
 async function route(){
- clearInterval(timer);if(!me)return showLogin();
+ clearInterval(timer);unlive();if(!me)return showLogin();
  const c=location.hash.slice(1).toUpperCase();
  if(c.startsWith('SOLO-')){const g=getSolo(c.slice(5).toLowerCase());if(!g){location.hash='';return}G=g;key=null;lastSig='';return draw()}
  if(c.length!=4)return lobby();
  let {data:g}=await sb.from('wg_games').select('*').eq('code',c).maybeSingle();
  if(!g){const r=await sb.rpc('wg_join_game',{p_code:c,p_name:saved()});if(r.error){alert(r.error.message);location.hash='';return}g=r.data;joinedNow=true}
- G=g;key=null;lastSig='';RB.pend=new Map();RB.sel=null;RB.ex=null;RB.sig=-1;await draw();timer=setInterval(draw,4000);if(joinedNow){joinedNow=false;pingAlerts({joined:me})}
+ G=g;key=null;lastSig='';RB.pend=new Map();RB.sel=null;RB.ex=null;RB.sig=-1;await draw();goLive(G.id);timer=setInterval(()=>{if(!document.hidden)draw()},G.kind=='pinto'?1500:4000);if(joinedNow){joinedNow=false;pingAlerts({joined:me})}
 }
 
 /* ---------- lobby ---------- */
@@ -165,12 +171,16 @@ ${challengeHTML()}
 async function load(){
  loadExt();
  if(G.solo){const g=getSolo(G.kind);if(g&&g.id==G.id)G=g;moves=G.moves;disp=[];reveals=[];WQ=[];PL=[{player:me,name:saved(),seat:1}];names={[me]:saved()};return}
- const id=G.id,[m,d,r,g,p,wq]=await Promise.all([sb.from('wg_moves').select('*').eq('game_id',id).order('id'),sb.from('wg_disputes').select('*').eq('game_id',id).order('id'),sb.from('wg_cm_reveals').select('*').eq('game_id',id),sb.from('wg_games').select('*').eq('id',id).single(),sb.from('wg_game_players').select('*').eq('game_id',id).order('seat'),G.kind=='rabble'?sb.from('wg_words').select('word,status,added_by,decided_by').eq('game_id',id):Promise.resolve({data:[]})]);
+ const id=G.id;
+ if(G.kind=='pinto'&&PL.length==2){const [m,g]=await Promise.all([sb.from('wg_moves').select('*').eq('game_id',id).order('id'),sb.from('wg_games').select('*').eq('id',id).single()]);if(m.data)moves=m.data;if(g.data)G=g.data;return}
+ const [m,d,r,g,p,wq]=await Promise.all([sb.from('wg_moves').select('*').eq('game_id',id).order('id'),sb.from('wg_disputes').select('*').eq('game_id',id).order('id'),sb.from('wg_cm_reveals').select('*').eq('game_id',id),sb.from('wg_games').select('*').eq('id',id).single(),sb.from('wg_game_players').select('*').eq('game_id',id).order('seat'),G.kind=='rabble'?sb.from('wg_words').select('word,status,added_by,decided_by').eq('game_id',id):Promise.resolve({data:[]})]);
  moves=m.data||[];disp=d.data||[];reveals=r.data||[];if(g.data)G=g.data;PL=p.data||[];names=Object.fromEntries(PL.map(x=>[x.player,x.name]));WQ=wq.data||[];WQ.forEach(q=>{if(q.status=='ok')EXT.add(q.word)});
  if(G.kind=='codemaster'&&G.p1==me&&!key){const {data:k}=await sb.from('wg_cm_keys').select('key').eq('game_id',id).maybeSingle();key=k&&k.key}
 }
+let drawing=false,drawAgain=false;
 async function draw(){
- if(!G)return;await load();
+ if(!G)return;if(drawing){drawAgain=true;return}drawing=true;
+ try{await load()}finally{drawing=false}if(drawAgain){drawAgain=false;return draw()}if(!G)return;
  const sig=[moves.length,disp.map(d=>d.verdict).join(),WQ.map(q=>q.word+q.status).join(),reveals.length,G.status,PL.length,!!key].join('|');
  if(sig===lastSig)return;lastSig=sig;VIEW[G.kind]();
 }
@@ -465,10 +475,11 @@ function breakdown(){const S=rstate(),X={dl:'double letter',tl:'triple letter'};
   return `<h3>${x.player==me?'You':esc(nm(x.player))} <span class="bk-n">${S.tot[x.player]}</span></h3>${rows||'<p><em>No turns yet.</em></p>'}`}).join('');
  sheet(`<h2>Scoring Breakdown</h2><p class="ex">Every score is worked out again from the board, on every phone. Letters show their points; ×2 and ×3 are double and triple letter squares. A lowercase letter is a blank, worth 0.</p><div class="bk">${sec}</div><button class="btn" data-a="sheetx">Close</button>`)}
 async function psend(payload){if(PT.busy)return;PT.busy=true;
+ if(payload.st){moves=[...moves,{id:Number.MAX_SAFE_INTEGER,game_id:G.id,player:me,payload,created_at:new Date().toISOString()}];PT.ghost=null;VIEW.pinto()}  // show my stone at once
  try{const {data}=await sb.from('wg_moves').select('*').eq('game_id',G.id).order('id');if(data)moves=data;const P=pstate();
   if(P.over||P.turn!=me){alert('The board changed. Here’s the latest.');lastSig='';return refresh()}
-  const {error}=await sb.from('wg_moves').insert({game_id:G.id,player:me,payload});if(error)return alert('Couldn’t send that. '+error.message);
-  try{sb.functions.invoke('wg-notify',{body:{ping:G.id}}).catch(()=>{})}catch(e){}PT.ghost=null;refresh()}finally{PT.busy=false}}
+  const {error}=await sb.from('wg_moves').insert({game_id:G.id,player:me,payload});if(error){alert('Couldn’t send that. '+error.message);lastSig='';return draw()}
+  PT.ghost=null;refresh()}finally{PT.busy=false}}
 const ACT={
  pt(v,t,e){const P=pstate();if(P.over||P.turn!=me||G.status=='finished')return;const sv=document.querySelector('.pbd'),b=sv.getBoundingClientRect(),C=36,W=C*(PN-1)+2*C,sc=W/b.width;
   const c=Math.round(((e.clientX-b.left)*sc-C)/C),r=Math.round(((e.clientY-b.top)*sc-C)/C);if(r<0||c<0||r>=PN||c>=PN)return;const k=r*PN+c;

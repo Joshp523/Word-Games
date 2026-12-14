@@ -22,6 +22,8 @@
 
 **No slips.** Tap a point to see your stone, then place it. Nothing lands by accident.
 
+**Play it live.** Sit down at the same time and it plays like a real board. Your stone lands the instant you place it, and your opponent's appears the moment they play.
+
 <p align="center"><img src="readme-pinto-phone.jpg" width="300" alt="Pinto on a phone"></p>
 
 ## ✦ New: every point, shown
