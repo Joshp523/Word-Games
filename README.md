@@ -24,6 +24,8 @@
 
 **Play it live.** Sit down at the same time and it plays like a real board. Your stone lands the instant you place it, and your opponent's appears the moment they play.
 
+**Keep score.** Play Again stays at the same table. The board clears, the other player opens, and a running tally keeps count: You 3 – 2 Wendy. End the match whenever you like.
+
 <p align="center"><img src="readme-pinto-phone.jpg" width="300" alt="Pinto on a phone"></p>
 
 ## ✦ New: every point, shown

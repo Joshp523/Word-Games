@@ -147,6 +147,8 @@ async function handle(table: string, r: any): Promise<number> {
       else if (next && next !== by) tell([next], `${who} ${what}. It’s your turn.`);
     } else if (g.kind === "pinto" && p.resign) {
       tell(others(by), `${who} resigned. You win!`);
+    } else if (g.kind === "pinto" && p.again) {
+      tell(others(by), `${who} wants another game. Game ${p.again} is set up and waiting.`);
     } else if (g.kind === "pinto" && p.st) {
       tell(others(by), `${who} placed a stone. Your move.`);
     } else if (g.kind === "codemaster" && p.clue) {

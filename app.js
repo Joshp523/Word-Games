@@ -90,17 +90,33 @@ function turnOf(g,mv,pl){
  if(g.status=='finished')return'finished';
  if(g.status=='waiting')return`waiting for players (${pl.length}/${g.max_players})`;
  if(g.kind=='rabble'){const r=mv.filter(m=>m.payload.play||m.payload.pass||m.payload.exch).at(-1),i=r?pl.findIndex(x=>x.player==r.player):-1;return pl[(i+1)%pl.length].player==me?'your turn':"opponent's turn"}
- if(g.kind=='pinto'){const P=pstate(g,mv,pl);return P.over?'finished':P.turn==me?'your turn':"opponent's turn"}
+ if(g.kind=='pinto'){const P=pstate(g,mv,pl);return P.over?'game over, play again?':P.turn==me?'your turn':"opponent's turn"}
  if(g.kind=='codemaster'){const lm=mv.at(-1),open=lm&&lm.payload.clue;return(open?g.p2==me:g.p1==me)?'your turn':"opponent's turn"}
  const c=rnds(g,mv,pl),n=c.cur.n,did=p=>sub(n,p,mv);
  if(!did(me))return'your turn';if(!pl.every(x=>did(x.player)))return'waiting on others';
  if(c.req)return c.req.by!=me&&!c.req.acc.has(me)?'your turn':'waiting on others';return'round complete'}
+// Supabase hands back at most 1,000 rows per request. Busy players have far more moves than that across
+// their games, and the cut-off used to drop the newest ones, so the lobby showed stale turns. Fetch in pages.
+async function allMoves(ids){const out=[];for(let i=0;i<ids.length;i+=60){const part=ids.slice(i,i+60);for(let from=0;;from+=1000){
+ const {data,error}=await sb.from('wg_moves').select('game_id,player,payload,id').in('game_id',part).order('id').range(from,from+999);if(error||!data)break;out.push(...data);if(data.length<1000)break}}
+ return out.sort((a,b)=>a.id-b.id)}
+// Before Play Again kept a running match at one table, each rematch made a brand-new game. Quietly close
+// those old one-off Pinto games once they're over and a newer Pinto game with the same person exists.
+const TIDIED=new Set();
+function tidyPinto(vis,MV,GP){const seen=new Set();
+ for(const x of vis){if(x.kind!='pinto'||x.status=='finished')continue;const pl=GP[x.id]||[],o=pl.find(p=>p.player!=me);if(!o)continue;
+  if(!seen.has(o.player)){seen.add(o.player);continue}   // newest game with this person: keep it
+  if(TIDIED.has(x.id))continue;let P;try{P=pstate(x,MV[x.id]||[],pl)}catch(e){continue}if(!P.over)continue;
+  TIDIED.add(x.id);sb.rpc('wg_finish_game',{p_game:x.id,p_victors:null,p_score:null}).then(()=>{},()=>{})}}
+// A tap that lands just as the lobby refreshes could open the row that slid under your finger. Hold refreshes briefly after any touch.
+let TOUCH=0;['pointerdown','touchstart'].forEach(e=>addEventListener(e,()=>{TOUCH=Date.now()},{passive:true,capture:true}));
 let PW=[];const askOf=x=>PW.find(q=>q.game_id==x.id&&q.added_by!=me);
 let SENT={};const pname=id=>(AV[id]||{}).name||names[id]||'someone';
 function rowLabel(x,mv,pl){const inv=(SENT[x.id]||[]).filter(id=>!pl.some(p=>p.player==id)),on=[...pl.filter(p=>p.player!=me).map(p=>esc(p.name)),...inv.map(id=>esc(pname(id)))].join(', '),t=turnOf(x,mv,pl),q=askOf(x);
  if(x.status=='waiting'&&inv.length)return `${KINDS[x.kind][0]} with ${on}<br><em>waiting for ${inv.map(id=>esc(pname(id))).join(' & ')} to start</em>`;
  if(q)return `${KINDS[x.kind][0]} with ${on}<br><span class="yt">Approve “${esc(q.word)}”</span>`;
- return(on?`${KINDS[x.kind][0]} with ${on}`:`${KINDS[x.kind][0]} — invite ${x.code}`)+`<br>${t=='your turn'?'<span class="yt">Your turn</span>':`<em>${t}</em>`}`}
+ let sc='';if(x.kind=='pinto'&&x.status!='waiting'){try{const P=pstate(x,mv,pl),o=pl.find(p=>p.player!=me);if(o&&(P.round>1||P.over))sc=` <em>· ${x.status=='finished'?'final ':''}${P.score[me]||0}–${P.score[o.player]||0}</em>`}catch(e){}}
+ return(on?`${KINDS[x.kind][0]} with ${on}`:`${KINDS[x.kind][0]} — invite ${x.code}`)+`<br>${t=='your turn'?'<span class="yt">Your turn</span>':`<em>${t}</em>`}${sc}`}
 /* Hall of Winners: the single best result ever recorded for each game.
    Ogle, Rabble, Categories: the winner's points (first number of the score). Matches scored in rounds are skipped.
    Codemaster: the win with the most turns to spare. */
@@ -146,13 +162,13 @@ async function lobby(quiet){
  if(!pl.error){PLAYERS=pl.data||[];PLAYERS.forEach(x=>{AV[x.id]=x})}if(mine&&mine.data)AV[me]={...(AV[me]||{}),...mine.data};const IVA=iv.error?[]:(iv.data||[]),INV=IVA.filter(i=>i.player==me);SENT={};IVA.filter(i=>i.from_player==me).forEach(i=>(SENT[i.game_id]=SENT[i.game_id]||[]).push(i.player));
  const solo=['ogle','categories'].map(getSolo).filter(x=>x&&x.status!='finished');
  const hid=new Set([...(h.data||[]).map(r=>r.game_id),...hidLocal()]),vis=(()=>{const a=(g.data||[]).filter(x=>!hid.has(x.id));return [...a.filter(x=>x.status!='finished'),...a.filter(x=>x.status=='finished').slice(0,8)]})(),MV={},GP={};
- if(vis.length){const ids=vis.map(x=>x.id),[m,p]=await Promise.all([sb.from('wg_moves').select('game_id,player,payload,id').in('game_id',ids).order('id'),sb.from('wg_game_players').select('*').in('game_id',ids).order('seat')]);
-  (m.data||[]).forEach(x=>(MV[x.game_id]=MV[x.game_id]||[]).push(x));(p.data||[]).forEach(x=>(GP[x.game_id]=GP[x.game_id]||[]).push(x))}
+ if(vis.length){const ids=vis.map(x=>x.id),[m,p]=await Promise.all([allMoves(ids),sb.from('wg_game_players').select('*').in('game_id',ids).order('seat')]);
+  m.forEach(x=>(MV[x.game_id]=MV[x.game_id]||[]).push(x));(p.data||[]).forEach(x=>(GP[x.game_id]=GP[x.game_id]||[]).push(x));tidyPinto(vis,MV,GP)}
  const TT={};for(const x of vis){try{TT[x.id]=turnOf(x,MV[x.id]||[],GP[x.id]||[])}catch(e){TT[x.id]=''}}
  vis.sort((a,b)=>(TT[b.id]=='your turn')-(TT[a.id]=='your turn'));
  const now=new Set(vis.filter(x=>TT[x.id]=='your turn').map(x=>x.code)),fresh=[...now].filter(c=>!MYTURN.has(c));
  const sig=vis.map(x=>x.id+':'+TT[x.id]).join()+'|'+solo.length+'|'+(w.data||[]).length+'|'+INV.map(i=>i.id).join()+'|'+PLAYERS.map(x=>x.id+(x.avatar||'').length).join()+(AV[me]&&AV[me].avatar||'').length;
- if(quiet){if(G||location.hash.length>1||sig===LOBSIG)return;const ae=document.activeElement;
+ if(quiet){if(G||location.hash.length>1||sig===LOBSIG||Date.now()-TOUCH<4000)return;const ae=document.activeElement;
   if(document.getElementById('sheet')||SELP.size||(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))||($('#jc')&&$('#jc').value))return}
  LOBSIG=sig;MYTURN=now;turnBadge(now.size+INV.length);
  app.innerHTML=frame('The Lobby','begin a game, or enter an invite code',`<p class="sub">Playing as <strong>${esc(saved())}</strong> <button class="lnk" data-a="logout">Not you?</button></p><div class="lg">
@@ -410,11 +426,14 @@ const PN=19,PC=9*PN+9,PD=[[0,1],[1,0],[1,1],[1,-1]];
 function pstate(g=G,mv=moves,pl=PL){
  const ids=pl.map(x=>x.player),f=(g.seed&&g.seed.first)|0,order=ids.length>1?[ids[f%2],ids[1-f%2]]:ids,col={},caps={},board=Array(PN*PN).fill(null);
  order.forEach((id,i)=>{col[id]=i?'r':'y';caps[id]=0});
- let turn=order[0],n=0,over=false,winner=null,why='',line=[],last=null,gone=[];
+ let turn=order[0],n=0,over=false,winner=null,why='',line=[],last=null,gone=[],round=1;const score={};order.forEach(id=>score[id]=0);
  const at=(r,c)=>r>=0&&c>=0&&r<PN&&c<PN?board[r*PN+c]:undefined;
- for(const m of mv){const p=m.payload;if(over||!(p.st||p.resign))continue;
+ for(const m of mv){const p=m.payload;
+  // "Play Again" starts the next game at the same table: fresh board, and the other player opens.
+  if(p.again){if(over&&p.again==round+1&&col[m.player]){round++;board.fill(null);order.forEach(id=>caps[id]=0);turn=order[(round-1)%2]||order[0];n=0;over=false;winner=null;why='';line=[];last=null;gone=[]}continue}
+  if(over||!(p.st||p.resign))continue;
   if(m.player!=turn||!col[m.player])continue;
-  if(p.resign){over=true;winner=order.find(x=>x!=m.player);why=`${names[m.player]||'They'} resigned`;break}
+  if(p.resign){over=true;winner=order.find(x=>x!=m.player);why=`${names[m.player]||'They'} resigned`;score[winner]++;continue}
   const {r,c}=p.st,k=r*PN+c;if(!(r>=0&&c>=0&&r<PN&&c<PN)||board[k])continue;
   if(n==0&&k!=PC)continue;
   if(n==2&&Math.max(Math.abs(r-9),Math.abs(c-9))<3)continue;
@@ -424,8 +443,9 @@ function pstate(g=G,mv=moves,pl=PL){
   n++;last=k;turn=order.find(x=>x!=m.player)||turn;
   for(const [dr,dc] of PD){const L=[k];for(const s of [1,-1]){let rr=r+dr*s,cc=c+dc*s;while(at(rr,cc)==me_){L.push(rr*PN+cc);rr+=dr*s;cc+=dc*s}}
    if(L.length>=5){over=true;winner=m.player;why=`${L.length} in a row`;line=L;break}}
-  if(!over&&caps[m.player]>=5){over=true;winner=m.player;why='five captures'}}
- return{board,caps,col,order,turn,n,over,winner,why,line,last,gone}
+  if(!over&&caps[m.player]>=5){over=true;winner=m.player;why='five captures'}
+  if(over)score[winner]++}
+ return{board,caps,col,order,turn,n,over,winner,why,line,last,gone,round,score}
 }
 const PT={ghost:null,sig:-1};
 const stone=(x,y,R,c,extra='')=>`<g class="st ${c}" ${extra}><circle cx="${x}" cy="${y}" r="${R}" fill="url(#pg-${c})"/><circle cx="${x}" cy="${y}" r="${R}" fill="url(#pr-${c})"/><ellipse cx="${x-R*.32}" cy="${y-R*.38}" rx="${R*.42}" ry="${R*.26}" fill="url(#ps)" transform="rotate(-28 ${x-R*.32} ${y-R*.38})"/></g>`;
@@ -450,10 +470,12 @@ VIEW.pinto=()=>{
  g+='</svg>';
  const chip=(id)=>`<div class="pp${P.turn==id&&!P.over?' on':''}"><svg viewBox="0 0 40 40" width="30" height="30">${PDEFS}${stone(20,20,17,P.col[id])}</svg><span>${id==me?'You':nm(id)}</span><span class="pc" aria-label="${P.caps[id]} of 5 captures">${[...Array(5)].map((_,i)=>`<i class="${i<P.caps[id]?'f':''}"></i>`).join('')}</span></div>`;
  let ctl;
- if(P.over){const w=P.winner;ctl=`<p class="pw">${w==me?'You win':nm(w)+' wins'}, ${esc(P.why)}.</p>${G.status=='finished'?'':finBtn({w:names[w]||'',s:P.why})}<button class="btn ghost" data-a="prem">Play Again</button>`}
+ const o=opp(),tally=o?`<div class="pm"><span>Game ${P.round}</span><b>You ${P.score[me]||0} – ${P.score[o]||0} ${nm(o)}</b></div>`:'';
+ if(G.status=='finished')ctl=`<p class="pw">Match over.</p><p>Final score: you ${P.score[me]||0}, ${nm(o)} ${P.score[o]||0}.</p><button class="btn ghost" data-a="prem">New Match</button>`;
+ else if(P.over){const w=P.winner;ctl=`<p class="pw">${w==me?'You win':nm(w)+' wins'}, ${esc(P.why)}.</p><button class="btn" data-a="pagain">Play Again</button><button class="lnk" data-a="pstop">End Match</button>`}
  else if(!mine)ctl=`<p><em>Waiting on ${nm(P.turn)}…</em></p>`;
  else ctl=`<p>${P.n==0?'You open: your first stone goes on the centre point.':P.n==2?'Your second stone must land outside the marked square.':PT.ghost!=null?'Tap Place Stone, or tap another point.':'Tap a point to place your stone.'}</p><button class="btn" data-a="pplace"${PT.ghost==null?' disabled':''}>Place Stone</button>`;
- shell(`<div class="row"><div class="bd pbw">${g}</div><div class="pn">${P.order.map(chip).join('')}${ctl}${!P.over&&G.status!='finished'?'<button class="lnk" data-a="presign">Resign</button>':''}${lobbyBtn}</div></div>`);
+ shell(`<div class="row"><div class="bd pbw">${g}</div><div class="pn">${tally}${P.order.map(chip).join('')}${ctl}${!P.over&&G.status!='finished'?'<button class="lnk" data-a="presign">Resign</button>':''}${lobbyBtn}</div></div>`);
 };
 
 /* ---------- actions ---------- */
@@ -487,6 +509,12 @@ const ACT={
   if(PT.ghost===k)return ACT.pplace();PT.ghost=k;VIEW.pinto()},
  async pplace(){if(PT.ghost==null)return;await psend({st:{r:PT.ghost/PN|0,c:PT.ghost%PN}})},
  async presign(){if(confirm('Resign this game?'))await psend({resign:true})},
+ async pagain(){if(PT.busy)return;PT.busy=true;
+  try{const {data}=await sb.from('wg_moves').select('*').eq('game_id',G.id).order('id');if(data)moves=data;const P=pstate();
+   if(P.over&&G.status!='finished'){const {error}=await sb.from('wg_moves').insert({game_id:G.id,player:me,payload:{again:P.round+1}});if(error)alert('Couldn’t start the next game. '+error.message)}
+   PT.ghost=null;await refresh()}finally{PT.busy=false}},
+ async pstop(){const P=pstate(),o=opp();if(!confirm(`End this match? Final score: you ${P.score[me]||0}, ${names[o]||'them'} ${P.score[o]||0}.`))return;
+  await sb.rpc('wg_finish_game',{p_game:G.id,p_victors:null,p_score:null});refresh()},
  async prem(){const o=opp();if(!o)return;const {data,error}=await sb.rpc('wg_create_game',{p_kind:'pinto',p_seed:SEED.pinto(),p_name:saved(),p_max:2});if(error)return alert(error.message);
   let gid=data&&data.id;if(!gid){const r=await sb.from('wg_games').select('id').eq('code',data.code).single();gid=r.data&&r.data.id}
   const c=await sb.rpc('wg_challenge',{p_game:gid,p_me:me,p_players:[o]});if(!c.error)try{sb.functions.invoke('wg-notify',{body:{ping:gid}}).catch(()=>{})}catch(e){}

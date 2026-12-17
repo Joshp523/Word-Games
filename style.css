@@ -179,3 +179,5 @@ html[data-t=pinto] .fr>h1,html[data-t=pinto] .fr>h1.gname{font-family:'Cormorant
 .pp span:nth-of-type(1){flex:1;font-size:20px}
 .pc{display:flex;gap:4px}.pc i{width:10px;height:10px;border-radius:50%;border:1px solid #555}.pc i.f{background:#ddd;border-color:#ddd}
 .pw{font-size:24px;color:#fff}
+
+.pm{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 12px;margin:0 0 8px;border:1px solid #333;border-radius:10px;font-size:15px}.pm span{opacity:.65;text-transform:uppercase;letter-spacing:.08em;font-size:12px}.pm b{font-size:18px}
